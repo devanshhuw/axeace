@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Kage: Shadow Chronicle</title>
     <meta
       name="description"
@@ -16,7 +16,7 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <style>
-      *, *::before, *::after { box-sizing: border-box; }
+      *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       html, body {
         width: 100%;
         height: 100%;
@@ -28,13 +28,15 @@
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         user-select: none;
         -webkit-user-select: none;
+        touch-action: none;
+        overscroll-behavior: none;
       }
       .font-display { font-family: Georgia, "Times New Roman", serif; }
       .font-mono-num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
       .text-stroke {
         text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9), 1px 1px 0 #09080d, -1px -1px 0 #09080d;
       }
-      #app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+      #app { position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; touch-action: none; }
       canvas {
         display: block;
         width: 100%;
@@ -44,6 +46,7 @@
         image-rendering: pixelated;
         image-rendering: crisp-edges;
         outline: none;
+        touch-action: none;
       }
       .overlay { position: fixed; inset: 0; pointer-events: none; }
       .hidden { display: none !important; }
@@ -113,14 +116,16 @@
       }
       .hud-left { display: flex; flex-direction: column; gap: 6px; min-width: 224px; }
       .hud-card {
-        background: rgba(13, 11, 20, 0.82);
+        background: rgba(13, 11, 20, 0.84);
         border: 2px solid #3c2d3d;
         padding: 8px 12px;
         box-shadow: 3px 3px 0 #07060a;
       }
-      .hp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-      .hp-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: #cfc4b6; letter-spacing: 0.08em; }
-      .hp-val { font-size: 13px; font-weight: 700; color: #f4efe6; }
+      .hearts-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+      .hearts-label { font-size: 10px; font-weight: 700; color: #cfc4b6; letter-spacing: 0.1em; }
+      .hearts-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 16px; }
+      .heart-svg { width: 16px; height: 15px; display: block; image-rendering: pixelated; transition: transform 0.12s ease; }
+      .heart-svg.is-pulse { transform: scale(1.18); }
       .bar-track { position: relative; height: 10px; background: #1a1523; border: 1px solid #322738; overflow: hidden; }
       .bar-ghost { position: absolute; inset: 0 auto 0 0; background: #f5c451; }
       .bar-fill-hp { position: absolute; inset: 0 auto 0 0; background: #e85d4a; }
@@ -141,7 +146,7 @@
         margin-top: 8px;
         width: 100%;
         max-width: 360px;
-        background: rgba(13, 11, 20, 0.86);
+        background: rgba(13, 11, 20, 0.88);
         border: 2px solid #f5c451;
         padding: 6px 12px;
         box-shadow: 3px 3px 0 #07060a;
@@ -149,6 +154,27 @@
       .boss-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
       .boss-name { font-size: 12px; font-weight: 700; color: #f5c451; letter-spacing: 0.08em; }
       .boss-sub { font-size: 11px; color: #cfc4b6; }
+      .boss-chances-row {
+        margin-top: 5px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        color: #d6c8b8;
+      }
+      .chance-pips { display: inline-flex; align-items: center; gap: 5px; }
+      .chance-pip {
+        width: 8px;
+        height: 8px;
+        transform: rotate(45deg);
+        border: 1px solid #09080d;
+        background: #2b2234;
+      }
+      .chance-pip.is-lit {
+        background: #f5c451;
+        box-shadow: 0 0 6px rgba(245, 196, 81, 0.55);
+      }
       .chapter-banner {
         margin-top: 10px;
         padding: 6px 16px;
@@ -173,31 +199,113 @@
       }
       .icon-btn:hover { border-color: #f5c451; }
 
-      /* Touch Controls (Mobile Only) */
+      /* Touch Controls (Mobile / Touch Devices) */
       .touch-bar {
         display: none;
         justify-content: space-between;
         align-items: flex-end;
-        pointer-events: auto;
+        gap: 12px;
+        pointer-events: none;
+        padding-bottom: max(4px, env(safe-area-inset-bottom));
       }
-      .touch-group { display: flex; gap: 8px; }
+      .touch-dpad {
+        display: flex;
+        gap: 10px;
+        pointer-events: auto;
+        touch-action: none;
+      }
+      .touch-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+        pointer-events: auto;
+        touch-action: none;
+      }
+      .touch-subrow, .touch-mainrow {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
       .touch-btn {
-        width: 46px;
-        height: 46px;
-        background: rgba(13, 11, 20, 0.82);
+        width: 48px;
+        height: 44px;
+        background: rgba(13, 11, 20, 0.86);
         border: 2px solid #3c2d3d;
         color: #f4efe6;
         font-weight: 700;
         font-size: 12px;
+        letter-spacing: 0.04em;
+        box-shadow: 2px 2px 0 #07060a;
+        touch-action: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.06s ease, filter 0.06s ease;
       }
-      @media (max-width: 768px) {
-        #title-screen { padding: 24px; }
-        #hud-screen { padding: 12px; }
-        .hud-left { min-width: 170px; }
+      .touch-btn.dpad-btn { width: 58px; height: 56px; font-size: 18px; }
+      .touch-btn.jmp-btn { width: 56px; height: 54px; border-color: #f4efe6; }
+      .touch-btn.atk-btn {
+        width: 66px;
+        height: 58px;
+        background: #e85d4a;
+        color: #0b0a10;
+        border-color: #f4efe6;
+        font-size: 14px;
+      }
+      .touch-btn.art-btn {
+        border-color: #47384d;
+        color: #8b9bff;
+        opacity: 0.55;
+      }
+      .touch-btn.art-btn.is-ready {
+        opacity: 1;
+        border-color: #8b9bff;
+        background: rgba(34, 38, 74, 0.92);
+        color: #e5e9ff;
+        box-shadow: 0 0 0 1px rgba(139, 155, 255, 0.35), 2px 2px 0 #07060a;
+      }
+      .touch-btn.is-active {
+        transform: translateY(2px);
+        filter: brightness(1.25);
+        border-color: #f5c451;
+      }
+      .hint-mobile { display: none; }
+      @media (max-width: 900px), (hover: none) and (pointer: coarse) {
+        #title-screen {
+          padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        }
+        #hud-screen {
+          padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        }
+        .hud-left { min-width: 176px; }
+        .hud-card { padding: 7px 10px; }
         .hud-center { order: 3; width: 100%; max-width: none; }
-        .realm-line { font-size: 11px; }
-        .icon-btn { width: 36px; height: 36px; }
+        .realm-line { font-size: 11px; letter-spacing: 0.08em; }
+        .chapter-banner { padding: 5px 12px; margin-top: 6px; }
+        .chapter-title { font-size: 13px; }
+        .chapter-line { font-size: 11px; }
+        .icon-btn { width: 38px; height: 38px; }
         .touch-bar { display: flex; }
+        .hint-desktop { display: none; }
+        .hint-mobile { display: inline; }
+      }
+      @media (max-width: 540px) {
+        .title-actions { flex-wrap: wrap; gap: 10px; }
+        .blessing-grid { grid-template-columns: 1fr; }
+      }
+      @media (max-height: 500px) and (max-width: 960px) {
+        #title-screen { padding: 14px 20px; }
+        .title-svg { width: 250px; }
+        .title-actions { margin-top: 12px; }
+        #hud-screen { padding: 8px 14px; }
+        .hud-center { order: 0; width: auto; }
+        .hud-left { min-width: 164px; }
+        .sub-bars { margin-top: 5px; }
+        .touch-btn { width: 42px; height: 38px; font-size: 11px; }
+        .touch-btn.dpad-btn { width: 50px; height: 46px; font-size: 16px; }
+        .touch-btn.jmp-btn { width: 48px; height: 44px; }
+        .touch-btn.atk-btn { width: 56px; height: 46px; font-size: 12px; }
       }
 
       /* Modals */
@@ -214,9 +322,11 @@
       .modal-card {
         width: 100%;
         max-width: 400px;
+        max-height: 92dvh;
+        overflow-y: auto;
         background: #120f1c;
         border: 2px solid #47384d;
-        padding: 24px;
+        padding: 22px;
         box-shadow: 7px 7px 0 #060509;
       }
       .modal-card.wide { max-width: 680px; border-color: #f5c451; }
@@ -289,7 +399,8 @@
           </div>
         </div>
         <div class="control-hint text-stroke">
-          A / D Move · Space Jump · J Attack · K Dash · L Shadow Art · S Parry · Esc Pause
+          <span class="hint-desktop">A / D Move · Space Jump · J Attack · K Dash · L Shadow Art · S Parry · Esc Pause</span>
+          <span class="hint-mobile">Touch Controls Enabled · Keyboard Also Supported</span>
         </div>
       </div>
 
@@ -298,25 +409,17 @@
         <div class="hud-top">
           <div class="hud-left">
             <div class="hud-card">
-              <div class="hp-row">
-                <div class="hp-label">
-                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-                    <path d="M12 21s-7-4.5-9-9.2C1.6 8.3 3.7 5 7 5c2 0 3.7 1.1 5 2.7C13.3 6.1 15 5 17 5c3.3 0 5.4 3.3 4 6.8C19 16.5 12 21 12 21z" fill="#e85d4a" stroke="#09080d" stroke-width="2" />
-                  </svg>
-                  <span>HP</span>
-                </div>
-                <span id="hud-hp" class="hp-val font-mono-num" data-testid="hud-hp">100/100</span>
+              <div class="hearts-head">
+                <span class="hearts-label">VITALITY</span>
+                <span id="hud-hearts-text" class="font-mono-num" style="font-size:10px;color:#e85d4a">5/5</span>
               </div>
-              <div class="bar-track">
-                <div id="hud-hp-ghost" class="bar-ghost" style="width:100%"></div>
-                <div id="hud-hp-fill" class="bar-fill-hp" style="width:100%"></div>
-              </div>
+              <div id="hud-hearts" class="hearts-row" data-testid="hud-hearts" aria-label="5 of 5 hearts"></div>
               <div class="sub-bars">
                 <div class="sub-bar">
                   <div class="sub-bar-head"><span>ART [L]</span><span id="hud-focus" class="font-mono-num">40</span></div>
                   <div class="sub-track"><div id="hud-focus-fill" class="sub-fill-focus" style="width:40%"></div></div>
                 </div>
-                <div class="sub-bar" style="max-width:56px">
+                <div class="sub-bar" style="max-width:60px">
                   <div class="sub-bar-head"><span>DASH</span><span id="hud-dash" class="font-mono-num">OK</span></div>
                   <div class="sub-track"><div id="hud-dash-fill" class="sub-fill-dash" style="width:100%"></div></div>
                 </div>
@@ -341,6 +444,10 @@
               <div class="bar-track">
                 <div id="hud-boss-ghost" class="bar-ghost" style="width:100%"></div>
                 <div id="hud-boss-fill" class="bar-fill-hp" style="width:100%"></div>
+              </div>
+              <div class="boss-chances-row font-mono-num">
+                <span>BOSS CHANCES</span>
+                <span id="hud-boss-chances" class="chance-pips" data-testid="hud-boss-chances"></span>
               </div>
             </div>
             <div id="hud-banner" class="chapter-banner hidden">
@@ -372,15 +479,20 @@
         </div>
 
         <div class="touch-bar">
-          <div class="touch-group">
-            <button type="button" class="touch-btn" data-touch="left">◀</button>
-            <button type="button" class="touch-btn" data-touch="right">▶</button>
+          <div class="touch-dpad" id="touch-dpad">
+            <button type="button" class="touch-btn dpad-btn" data-touch="left" aria-label="Move left">◀</button>
+            <button type="button" class="touch-btn dpad-btn" data-touch="right" aria-label="Move right">▶</button>
           </div>
-          <div class="touch-group">
-            <button type="button" class="touch-btn" data-touch="parry" style="border-color:#6ee7b7;color:#6ee7b7">GRD</button>
-            <button type="button" class="touch-btn" data-touch="dash" style="border-color:#42c9b0;color:#42c9b0">DSH</button>
-            <button type="button" class="touch-btn" data-touch="jump" style="border-color:#f4efe6">JMP</button>
-            <button type="button" class="touch-btn" data-touch="attack" style="background:#e85d4a;color:#0b0a10;border-color:#f4efe6">ATK</button>
+          <div class="touch-actions">
+            <div class="touch-subrow">
+              <button type="button" class="touch-btn" data-touch="parry" aria-label="Parry or guard" style="border-color:#6ee7b7;color:#6ee7b7">GRD</button>
+              <button type="button" class="touch-btn" data-touch="dash" aria-label="Shadow dash" style="border-color:#42c9b0;color:#42c9b0">DSH</button>
+              <button type="button" id="touch-art" class="touch-btn art-btn" data-touch="art" aria-label="Shadow art wave">ART</button>
+            </div>
+            <div class="touch-mainrow">
+              <button type="button" class="touch-btn jmp-btn" data-touch="jump" aria-label="Jump">JMP</button>
+              <button type="button" class="touch-btn atk-btn" data-touch="attack" aria-label="Attack">ATK</button>
+            </div>
           </div>
         </div>
       </div>
@@ -570,10 +682,10 @@
         const ALL_BLESSINGS = [
           { id: 'crimson_edge', name: 'Crimson Edge', effectText: '+28% Katana & Wave Damage', accent: '#e85d4a' },
           { id: 'phantom_veil', name: 'Phantom Veil', effectText: '-25% Shadow Dash Cooldown', accent: '#42c9b0' },
-          { id: 'soul_leech', name: 'Soul Leech', effectText: 'Restore 6 HP on Every Kill', accent: '#f43f5e' },
-          { id: 'iron_will', name: 'Iron Will', effectText: '+30 Max HP & Full Vitality Restore', accent: '#f5c451' },
+          { id: 'soul_leech', name: 'Soul Leech', effectText: 'Restore Half-Heart Every 2 Kills', accent: '#f43f5e' },
+          { id: 'iron_will', name: 'Iron Will', effectText: '+2 Max Hearts & Full Heart Restore', accent: '#f5c451' },
           { id: 'eclipse_crescent', name: 'Twin Crescent', effectText: '+40% Shadow Art Size & Focus Gain', accent: '#8b9bff' },
-          { id: 'mirror_guard', name: 'Mirror Stance', effectText: 'Parry Counter Strikes Harder + Heal 10', accent: '#6ee7b7' },
+          { id: 'mirror_guard', name: 'Mirror Stance', effectText: 'Parry Counter Strikes Harder +1 Heart', accent: '#6ee7b7' },
         ];
 
         function generateRealm(realmNumber) {
@@ -678,6 +790,7 @@
               else if (ev.type === 'shadow_art') { this.noise(0.24, 1500, 0.2); this.tone(220, 88, 0.28, 'sawtooth', 0.16); }
               else if (ev.type === 'player_hurt') { this.tone(140, 48, 0.2, 'sawtooth', 0.2); this.noise(0.14, 520, 0.18); }
               else if (ev.type === 'boss_spawn') { this.tone(95, 42, 0.45, 'sawtooth', 0.22); }
+              else if (ev.type === 'revive') { this.tone(261, 523, 0.22, 'triangle', 0.16, 0); this.tone(392, 784, 0.34, 'sine', 0.16, 0.08); }
               else if (ev.type === 'realm_clear') { this.tone(392, 392, 0.18, 'triangle', 0.12, 0); this.tone(587, 587, 0.28, 'triangle', 0.14, 0.12); }
             }
           }
@@ -693,11 +806,11 @@
           return {
             x: 180, y: GROUND_Y, vx: 0, vy: 0, width: 14, height: 22, facing: 1,
             grounded: true, jumpsLeft: 2, coyote: 0, jumpBuf: 0, atkBuf: 0, dashBuf: 0,
-            walkDist: 0, sx: 1, sy: 1, hp: 100, maxHp: 100, ghostHp: 100, focus: 40, maxFocus: 100,
+            walkDist: 0, sx: 1, sy: 1, hp: 10, maxHp: 10, ghostHp: 10, focus: 40, maxFocus: 100,
             atkT: 0, atkDur: 0.2, combo: 0, comboReset: 0, atkHits: new Set(),
             dashT: 0, dashCd: 0, dashHits: new Set(),
             parrying: false, parryT: 0, parryCd: 0, invuln: 0, flash: 0, artCd: 0,
-            dmgMult: 1, dashCdMult: 1, healOnKill: 0, waveBonus: 0, parryBonus: 0,
+            dmgMult: 1, dashCdMult: 1, healOnKill: 0, killHealProg: 0, waveBonus: 0, parryBonus: 0,
             scarf: Array.from({ length: 6 }, (_, i) => ({ x: 180 - i * 3, y: GROUND_Y - 16 })),
             ghosts: [],
           };
@@ -710,7 +823,7 @@
             realm, wave: 1, wavesPerRealm: 4, clearDelay: 0,
             pending: mode === 'playing' ? buildWaveComposition(1, 1, 4) : [],
             spawnT: 1.35, bannerT: mode === 'playing' ? 3.2 : 0,
-            score: 0, kills: 0, bosses: 0, combo: 0, comboT: 0,
+            score: 0, kills: 0, bosses: 0, bossChances: 3, combo: 0, comboT: 0,
             player: createPlayer(), enemies: [], projectiles: [], texts: [], blessings: [], events: [],
           };
         }
@@ -750,12 +863,12 @@
           const right = side ? side === 'right' : (sim.wave === 1 && sim.realm.realmNumber === 1 ? defRight : sim.nextId % 2 === 1);
           const x = right ? ARENA_RIGHT + 14 : ARENA_LEFT - 14;
           const facing = right ? -1 : 1;
-          let w = 14, h = 20, hp = Math.round(28 * sc), dmg = Math.round(10 * (1 + (sc - 1) * 0.55)), spd = 58, y = GROUND_Y, shield = false;
-          if (kind === 'swarmer') { w = 13; h = 16; hp = Math.round(24 * sc); dmg = Math.round(9 * (1 + (sc - 1) * 0.5)); spd = 76 + Math.min(24, sim.realm.realmNumber * 3); }
-          else if (kind === 'kiter') { w = 14; h = 18; hp = Math.round(28 * sc); dmg = Math.round(11 * (1 + (sc - 1) * 0.5)); spd = 50; y = GROUND_Y - 46; }
-          else if (kind === 'lancer') { w = 16; h = 22; hp = Math.round(38 * sc); dmg = Math.round(14 * (1 + (sc - 1) * 0.55)); spd = 64; }
-          else if (kind === 'bruiser') { w = 20; h = 26; hp = Math.round(62 * sc); dmg = Math.round(17 * (1 + (sc - 1) * 0.55)); spd = 34; shield = true; }
-          else if (kind === 'boss') { w = 28; h = 38; hp = Math.round(240 * sc); dmg = Math.round(20 * (1 + (sc - 1) * 0.55)); spd = 52; }
+          let w = 14, h = 20, hp = Math.round(28 * sc), dmg = 1, spd = 58, y = GROUND_Y, shield = false;
+          if (kind === 'swarmer') { w = 13; h = 16; hp = Math.round(24 * sc); dmg = 1; spd = 76 + Math.min(24, sim.realm.realmNumber * 3); }
+          else if (kind === 'kiter') { w = 14; h = 18; hp = Math.round(28 * sc); dmg = 1; spd = 50; y = GROUND_Y - 46; }
+          else if (kind === 'lancer') { w = 16; h = 22; hp = Math.round(38 * sc); dmg = 1; spd = 64; }
+          else if (kind === 'bruiser') { w = 20; h = 26; hp = Math.round(62 * sc); dmg = 2; spd = 34; shield = true; }
+          else if (kind === 'boss') { w = 28; h = 38; hp = Math.round(240 * sc); dmg = 2; spd = 52; sim.bossChances = 3; }
           const e = {
             id: sim.nextId++, kind, x, y, vx: 0, vy: 0, w, h, facing, hp, maxHp: hp, ghostHp: hp, dmg, spd,
             phase: 'move', pt: 0, pd: 0.4, cd: kind === 'boss' ? 1.1 : 0.7 + (sim.nextId % 3) * 0.25,
@@ -792,7 +905,10 @@
             sim.score += pts + sim.combo * 5;
             bestScore = Math.max(bestScore, sim.score);
             sim.kills += 1;
-            if (p.healOnKill > 0) p.hp = Math.min(p.maxHp, p.hp + p.healOnKill);
+            if (p.healOnKill > 0) {
+              p.killHealProg += 1;
+              if (p.killHealProg >= 2) { p.killHealProg = 0; p.hp = Math.min(p.maxHp, p.hp + p.healOnKill); }
+            }
             if (e.kind === 'boss') { sim.bosses += 1; sim.hitstop = 0.08; sim.trauma = Math.min(1, sim.trauma + 0.85); addText(e.x, e.y - e.h - 10, 'VANQUISHED', '#f5c451', 1.3); }
             else { sim.hitstop = 0.045; sim.trauma = Math.min(1, sim.trauma + 0.32); }
             sim.events.push({ type: 'kill', x: e.x, y: e.y - e.h * 0.5, dir: Math.sign(kx), weight: e.kind === 'boss' ? 2 : 1 });
@@ -823,15 +939,36 @@
             return;
           }
           const guard = p.parrying;
-          const dmg = Math.max(1, Math.round(guard ? rawDmg * 0.45 : rawDmg));
+          const dmg = guard ? Math.max(1, Math.floor(rawDmg / 2)) : Math.max(1, Math.round(rawDmg));
           p.hp = Math.max(0, p.hp - dmg);
-          p.invuln = guard ? 0.35 : 0.62; p.flash = 0.14;
+          p.invuln = guard ? 0.4 : 0.68; p.flash = 0.14;
           p.vx = (p.x < srcX ? -1 : 1) * (guard ? 70 : 135);
           p.vy = guard ? -45 : -105;
           sim.combo = 0; sim.hitstop = guard ? 0.03 : 0.06; sim.trauma = Math.min(1, sim.trauma + (guard ? 0.2 : 0.55));
-          addText(p.x, p.y - p.height - 6, guard ? `-${dmg} GUARD` : `-${dmg}`, guard ? '#94a3b8' : '#f43f5e', 1.1);
+          const heartLabel = dmg >= 2 ? `-${dmg / 2} HEART` : '-1/2 HEART';
+          addText(p.x, p.y - p.height - 6, guard ? `${heartLabel} GUARD` : heartLabel, guard ? '#94a3b8' : '#f43f5e', 1.05);
           sim.events.push({ type: 'player_hurt', x: p.x, y: p.y - p.height * 0.5 });
           if (p.hp <= 0) {
+            const activeBoss = sim.enemies.find((e) => e.kind === 'boss' && e.phase !== 'ko');
+            if (activeBoss && sim.bossChances > 1) {
+              sim.bossChances -= 1;
+              p.hp = p.maxHp;
+              p.ghostHp = p.maxHp;
+              p.focus = Math.max(p.focus, 50);
+              p.invuln = 2.0;
+              p.flash = 0.25;
+              p.vx = 0; p.vy = -120;
+              sim.projectiles = [];
+              activeBoss.phase = 'recover';
+              activeBoss.pt = 0.75;
+              activeBoss.vx = (activeBoss.x < p.x ? -1 : 1) * 140;
+              sim.hitstop = 0.09;
+              sim.trauma = 0.75;
+              addText(p.x, p.y - p.height - 14, sim.bossChances === 1 ? 'FINAL CHANCE!' : `SHADOW REVIVE · ${sim.bossChances} LEFT`, '#f5c451', 1.25);
+              sim.events.push({ type: 'revive', x: p.x, y: p.y - p.height * 0.5 });
+              return;
+            }
+            if (activeBoss) sim.bossChances = 0;
             sim.mode = 'gameover';
             bestScore = Math.max(bestScore, sim.score);
             bestRealm = Math.max(bestRealm, sim.realm.realmNumber);
@@ -851,17 +988,18 @@
           const p = sim.player;
           if (id === 'crimson_edge') p.dmgMult += 0.28;
           else if (id === 'phantom_veil') p.dashCdMult *= 0.75;
-          else if (id === 'soul_leech') p.healOnKill += 6;
-          else if (id === 'iron_will') { p.maxHp += 30; p.hp = p.maxHp; p.ghostHp = p.maxHp; }
+          else if (id === 'soul_leech') p.healOnKill += 1;
+          else if (id === 'iron_will') { p.maxHp += 4; p.hp = p.maxHp; p.ghostHp = p.maxHp; }
           else if (id === 'eclipse_crescent') { p.waveBonus += 6; p.focus = p.maxFocus; }
-          else if (id === 'mirror_guard') { p.parryBonus += 16; p.hp = Math.min(p.maxHp, p.hp + 10); }
-          p.hp = Math.min(p.maxHp, p.hp + 15);
+          else if (id === 'mirror_guard') { p.parryBonus += 16; p.hp = Math.min(p.maxHp, p.hp + 2); }
+          p.hp = Math.min(p.maxHp, p.hp + 2);
           p.ghostHp = Math.max(p.ghostHp, p.hp);
           const nextNum = sim.realm.realmNumber + 1;
           sim.realm = generateRealm(nextNum);
           bestRealm = Math.max(bestRealm, nextNum);
           saveRecords();
           sim.wave = 1;
+          sim.bossChances = 3;
           sim.pending = buildWaveComposition(nextNum, 1, sim.wavesPerRealm);
           sim.spawnT = 0.85; sim.bannerT = 3.4;
           sim.projectiles = []; sim.blessings = []; sim.mode = 'playing';
@@ -930,10 +1068,11 @@
         });
         canvas.addEventListener('contextmenu', (e) => { if (sim.mode === 'playing') e.preventDefault(); });
 
+        let camX = 0;
         function resizeCanvas() {
           const r = canvas.getBoundingClientRect();
           const aspect = Math.max(0.35, r.width / Math.max(1, r.height));
-          const w = VIRTUAL_WIDTH;
+          const w = aspect < 1.15 ? Math.max(256, Math.min(VIRTUAL_WIDTH, Math.round(280 * Math.max(1, aspect * 1.05)))) : VIRTUAL_WIDTH;
           const h = Math.max(VIRTUAL_HEIGHT, Math.round(w / aspect));
           if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         }
@@ -1001,14 +1140,66 @@
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         };
 
-        const touchMap = { left: 'KeyA', right: 'KeyD', jump: 'Space', attack: 'KeyJ', dash: 'KeyK', parry: 'KeyS' };
+        const touchMap = { left: 'KeyA', right: 'KeyD', jump: 'Space', attack: 'KeyJ', dash: 'KeyK', parry: 'KeyS', art: 'KeyL' };
+        const dpadEl = document.getElementById('touch-dpad');
+        const leftTouchBtn = dpadEl.querySelector('[data-touch="left"]');
+        const rightTouchBtn = dpadEl.querySelector('[data-touch="right"]');
+        let dpadPointerId = null;
+
+        function setDpadDir(dir) {
+          if (dir === 'left') {
+            if (!held.has('KeyA')) just.add('KeyA');
+            held.add('KeyA'); held.delete('KeyD');
+            leftTouchBtn.classList.add('is-active'); rightTouchBtn.classList.remove('is-active');
+          } else if (dir === 'right') {
+            if (!held.has('KeyD')) just.add('KeyD');
+            held.add('KeyD'); held.delete('KeyA');
+            rightTouchBtn.classList.add('is-active'); leftTouchBtn.classList.remove('is-active');
+          } else {
+            held.delete('KeyA'); held.delete('KeyD');
+            leftTouchBtn.classList.remove('is-active'); rightTouchBtn.classList.remove('is-active');
+          }
+        }
+        function updateDpadFromClientX(clientX) {
+          const rect = dpadEl.getBoundingClientRect();
+          setDpadDir(clientX < rect.left + rect.width * 0.5 ? 'left' : 'right');
+        }
+        dpadEl.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); sound.ensure();
+          dpadPointerId = e.pointerId;
+          try { dpadEl.setPointerCapture(e.pointerId); } catch {}
+          updateDpadFromClientX(e.clientX);
+        });
+        dpadEl.addEventListener('pointermove', (e) => {
+          if (dpadPointerId !== e.pointerId) return;
+          updateDpadFromClientX(e.clientX);
+        });
+        const releaseDpad = (e) => {
+          if (dpadPointerId !== null && e.pointerId !== dpadPointerId) return;
+          dpadPointerId = null;
+          setDpadDir(null);
+        };
+        dpadEl.addEventListener('pointerup', releaseDpad);
+        dpadEl.addEventListener('pointercancel', releaseDpad);
+
         document.querySelectorAll('[data-touch]').forEach((btn) => {
           const act = btn.getAttribute('data-touch');
+          if (act === 'left' || act === 'right') return;
           const code = touchMap[act];
-          btn.addEventListener('pointerdown', () => { sound.ensure(); if (!held.has(code)) just.add(code); held.add(code); });
-          const up = () => { held.delete(code); if (act === 'jump') jumpRel = true; };
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault(); sound.ensure();
+            if (!held.has(code)) just.add(code);
+            held.add(code);
+            btn.classList.add('is-active');
+          });
+          const up = () => {
+            held.delete(code);
+            if (act === 'jump') jumpRel = true;
+            btn.classList.remove('is-active');
+          };
           btn.addEventListener('pointerup', up);
           btn.addEventListener('pointercancel', up);
+          btn.addEventListener('pointerleave', up);
         });
 
         // Simulation Step
@@ -1120,7 +1311,7 @@
 
             if (p.jumpBuf > 0) {
               if (p.grounded || p.coyote > 0) { p.vy = JUMP_VEL; p.grounded = false; p.coyote = 0; p.jumpBuf = 0; p.jumpsLeft = 1; p.sx = 0.82; p.sy = 1.22; sim.events.push({ type: 'jump', x: p.x, y: p.y }); }
-              else if (p.jumpsLeft > 0) { p.vy = DJUMP_VEL; p.jumpsLeft--; p.jumpBuf = 0; p.sx = 0.85; p.sy = 1.18; sim.events.push({ type: 'jump', x: p.x, y: p.y }); }
+              else if (p.jumpsLeft > 0) { p.vy = DJUMP_VEL; p.jumpsLeft--; p.jumpBuf = 0; p.sx = 0.85; p.sy = 1.18; sim.events.push({ type: 'jump', x: p.x, y: p.y, air: true }); }
             }
             if (inp.jumpR && p.vy < -60) p.vy *= 0.48;
             p.vy += GRAVITY * dt;
@@ -1372,6 +1563,7 @@
               addRing(ev.x, ev.y, 32, 0.24, '#6ee7b7');
               for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; addP(ev.x, ev.y, Math.cos(a) * 110, Math.sin(a) * 110, 2, 0.28, '#6ee7b7', 35); }
             } else if (ev.type === 'jump' || ev.type === 'land') {
+              if (ev.type === 'jump' && ev.air) addRing(ev.x, ev.y - 2, 16, 0.22, '#cbd5e1');
               for (let i = 0; i < 6; i++) addP(ev.x + (Math.random() - 0.5) * 12, ev.y - 1, (Math.random() - 0.5) * 60, -14 - Math.random() * 24, 2, 0.25, '#94a3b8', 85);
             } else if (ev.type === 'player_hurt') {
               addRing(ev.x, ev.y, 24, 0.2, '#f43f5e');
@@ -1379,6 +1571,9 @@
             } else if (ev.type === 'shadow_art') {
               addRing(ev.x, ev.y, 30, 0.25, '#fff');
               for (let i = 0; i < 16; i++) addP(ev.x, ev.y, (ev.dir || 1) * (45 + Math.random() * 95), (Math.random() - 0.5) * 75, 2, 0.34, pal.accent, 0);
+            } else if (ev.type === 'revive') {
+              addRing(ev.x, ev.y, 44, 0.42, '#f5c451');
+              for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; addP(ev.x, ev.y, Math.cos(a) * 115, Math.sin(a) * 115 - 20, 2, 0.42, i % 2 === 0 ? '#f5c451' : '#fff', 40); }
             } else if (ev.type === 'boss_spawn') addRing(ev.x, ev.y, 48, 0.4, '#f5c451');
           }
         }
@@ -1401,10 +1596,19 @@
           const ctx = canvas.getContext('2d');
           ctx.imageSmoothingEnabled = false;
           ctx.save();
-          const offY = Math.round((canvas.height - VIRTUAL_HEIGHT) / 2);
+          const isPortrait = canvas.width < VIRTUAL_WIDTH;
+          const offY = Math.round((canvas.height - VIRTUAL_HEIGHT) * (isPortrait ? 0.54 : 0.5));
+          if (!isPortrait) camX = 0;
+          else {
+            const targetCamX = sim.mode === 'title'
+              ? Math.max(0, Math.min(VIRTUAL_WIDTH - canvas.width, 260 - canvas.width * 0.5))
+              : Math.max(0, Math.min(VIRTUAL_WIDTH - canvas.width, sim.player.x - canvas.width * 0.42));
+            camX += (targetCamX - camX) * 0.16;
+          }
+          const camXR = Math.round(camX);
           ctx.fillStyle = sim.realm.palette.skyTop;
           ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.translate(0, offY);
+          ctx.translate(-camXR, offY);
           if (sim.trauma > 0.01) {
             const sh = sim.trauma * sim.trauma * 7;
             ctx.translate(Math.round((Math.random() * 2 - 1) * sh), Math.round((Math.random() * 2 - 1) * sh));
@@ -1481,47 +1685,69 @@
             const ex = Math.round(e.x), ey = Math.round(e.y);
             if (e.phase !== 'ko') {
               const sh = e.kind === 'boss' ? 14 : e.kind === 'bruiser' ? 10 : 7;
-              ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.fillRect(ex - sh, GROUND_Y, sh * 2, 2);
+              ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(ex - sh, GROUND_Y, sh * 2, 2);
             }
             if (e.phase === 'windup') {
               const ratio = 1 - e.pt / Math.max(0.01, e.pd);
-              if (e.kind === 'lancer') { ctx.strokeStyle = 'rgba(244,63,94,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex, ey - 12); ctx.lineTo(ex + e.facing * 155, ey - 12); ctx.stroke(); }
+              if (e.kind === 'lancer') { ctx.strokeStyle = 'rgba(244,63,94,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ex, ey - 12); ctx.lineTo(ex + e.facing * 155, ey - 12); ctx.stroke(); }
               else if (e.kind === 'bruiser') { ctx.strokeStyle = '#f43f5e'; ctx.strokeRect(Math.round(ex + e.facing * 18 - 18 * ratio), GROUND_Y - 2, Math.round(36 * ratio), 3); }
-              else if (e.kind === 'boss') { ctx.strokeStyle = '#f5c451'; ctx.beginPath(); ctx.arc(ex, ey - 20, Math.round(24 * (1 - ratio * 0.45)), 0, Math.PI * 2); ctx.stroke(); }
+              else if (e.kind === 'boss') { ctx.strokeStyle = '#f5c451'; ctx.beginPath(); ctx.arc(ex, ey - 22, Math.round(26 * (1 - ratio * 0.45)), 0, Math.PI * 2); ctx.stroke(); }
             }
             ctx.save(); ctx.translate(ex, ey);
             if (e.phase === 'ko') { ctx.globalAlpha = Math.max(0, e.koT / 0.4); ctx.rotate(e.facing * -0.9); }
             ctx.scale(e.sx * e.facing, e.sy);
-            const fl = e.flash > 0, wt = e.phase === 'windup' && Math.floor(t * 24) % 2 === 0, ls = Math.round(Math.sin(e.walkDist * 0.24) * 2);
+            const fl = e.flash > 0, wt = e.phase === 'windup' && Math.floor(t * 24) % 2 === 0, ls = Math.round(Math.sin(e.walkDist * 0.28) * 2.5);
             if (e.kind === 'swarmer') {
               const c = fl ? '#fff' : wt ? '#fca5a5' : '#2a233d';
+              const lungeTilt = e.phase === 'active' ? -0.18 : 0;
+              ctx.rotate(lungeTilt);
               ctx.fillStyle = c; ctx.fillRect(-7, -12, 13, 8); ctx.fillRect(1, -16, 6, 7); ctx.fillRect(-6 + ls, -4, 3, 4); ctx.fillRect(2 - ls, -4, 3, 4);
               ctx.fillStyle = '#534775'; ctx.fillRect(-6, -13, 12, 1); ctx.fillRect(-5, -15, 2, 2);
               ctx.fillStyle = '#e2e8f0'; ctx.fillRect(2, -18, 2, 2); ctx.fillRect(5, -10, 1, 2);
               ctx.fillStyle = '#f43f5e'; ctx.fillRect(4, -14, 2, 2);
             } else if (e.kind === 'kiter') {
-              ctx.fillStyle = fl ? '#fff' : '#3a3154'; ctx.fillRect(-6, -18, 12, 14);
+              const pulse = wt ? 1 : Math.round(Math.sin(t * 7 + e.id) * 0.6);
+              ctx.fillStyle = fl ? '#fff' : '#3a3154'; ctx.fillRect(-6 - pulse, -18 - pulse, 12 + pulse * 2, 14 + pulse * 2);
               ctx.fillStyle = wt ? '#fff' : pal.lanternGlow; ctx.fillRect(-4, -16, 8, 10);
               ctx.fillStyle = '#181424'; ctx.fillRect(-1, -14, 3, 3); ctx.fillRect(-3, -9, 6, 1);
-              ctx.fillStyle = pal.accent; ctx.fillRect(-3, -2, 1, 5); ctx.fillRect(2, -2, 1, 5);
+              const sway = Math.round(Math.sin(t * 6 + e.id));
+              ctx.fillStyle = pal.accent; ctx.fillRect(-3 + sway, -2, 1, 6); ctx.fillRect(2 - sway, -2, 1, 6);
             } else if (e.kind === 'lancer') {
-              ctx.fillStyle = fl ? '#fff' : '#2a253d'; ctx.fillRect(-5, -20, 10, 14); ctx.fillRect(-4 + ls, -6, 3, 6); ctx.fillRect(1 - ls, -6, 3, 6);
-              ctx.fillStyle = fl ? '#fff' : '#e2e8f0'; ctx.fillRect(-8, -22, 16, 2); ctx.fillRect(-5, -24, 10, 2);
-              ctx.fillStyle = '#78350f'; ctx.fillRect(-8, -12, 18, 2);
-              ctx.fillStyle = wt ? '#f43f5e' : '#f8fafc'; ctx.fillRect(10, -13, 8, 3);
+              const crouch = e.phase === 'windup' ? 2 : 0;
+              ctx.fillStyle = fl ? '#fff' : '#2a253d'; ctx.fillRect(-5, -20 + crouch, 10, 14 - crouch); ctx.fillRect(-4 + ls, -6, 3, 6); ctx.fillRect(1 - ls, -6, 3, 6);
+              ctx.fillStyle = fl ? '#fff' : '#e2e8f0'; ctx.fillRect(-8, -22 + crouch, 16, 2); ctx.fillRect(-5, -24 + crouch, 10, 2);
+              const thrust = e.phase === 'active' ? 6 : e.phase === 'windup' ? -4 : 0;
+              ctx.fillStyle = '#78350f'; ctx.fillRect(-8 + thrust, -12 + crouch, 18, 2);
+              ctx.fillStyle = wt ? '#f43f5e' : '#f8fafc'; ctx.fillRect(10 + thrust, -13 + crouch, 9, 3);
             } else if (e.kind === 'bruiser') {
               ctx.fillStyle = fl ? '#fff' : '#292238'; ctx.fillRect(-10, -25, 20, 19); ctx.fillRect(-7 + ls, -6, 5, 6); ctx.fillRect(2 - ls, -6, 5, 6);
               ctx.fillStyle = '#f8fafc'; ctx.fillRect(-6, -29, 3, 4); ctx.fillRect(3, -29, 3, 4);
               ctx.fillStyle = e.phase === 'recover' || e.phase === 'stagger' ? '#475569' : '#cbd5e1'; ctx.fillRect(7, -22, 5, 17);
               ctx.fillStyle = wt ? '#f43f5e' : '#92400e';
-              if (e.phase === 'windup') ctx.fillRect(-4, -38, 6, 15); else ctx.fillRect(3, -15, 13, 5);
+              if (e.phase === 'windup') ctx.fillRect(-4, -39, 6, 16);
+              else if (e.phase === 'active') { ctx.fillRect(4, -8, 16, 6); ctx.fillStyle = '#f5c451'; ctx.fillRect(16, -9, 3, 7); }
+              else ctx.fillRect(3, -15, 13, 5);
             } else {
-              ctx.fillStyle = '#4c1d24'; ctx.fillRect(-15, -30, 5, 22);
+              // Boss with animated flowing war-cape + Phase 2 aura + katana arc
+              const capeWave = Math.round(Math.sin(t * 8.5) * 2.5);
+              ctx.fillStyle = e.bossPhase === 2 ? '#7f1d1d' : '#4c1d24';
+              ctx.fillRect(-16, -30, 5, 12);
+              ctx.fillRect(-18 + capeWave, -18, 6, 11);
+              if (e.bossPhase === 2 && Math.floor(t * 20) % 2 === 0) {
+                ctx.fillStyle = 'rgba(244,63,94,0.35)';
+                ctx.fillRect(-15, -36, 30, 30);
+              }
               ctx.fillStyle = fl ? '#fff' : '#201930'; ctx.fillRect(-12, -33, 24, 25); ctx.fillRect(-9 + ls, -8, 6, 8); ctx.fillRect(3 - ls, -8, 6, 8);
               ctx.fillStyle = '#f5c451'; ctx.fillRect(-9, -28, 18, 2); ctx.fillRect(-13, -45, 4, 7); ctx.fillRect(9, -45, 4, 7);
               ctx.fillStyle = e.bossPhase === 2 ? '#f43f5e' : '#f5c451'; ctx.fillRect(2, -37, 5, 2);
               ctx.fillStyle = wt ? '#f43f5e' : '#f8fafc';
-              if (e.phase === 'windup') ctx.fillRect(-10, -52, 3, 26); else ctx.fillRect(8, -21, 24, 3);
+              if (e.phase === 'windup') {
+                ctx.fillRect(-10, -52, 3, 26);
+                ctx.fillStyle = '#f5c451'; ctx.fillRect(-12, -55, 7, 2); ctx.fillRect(-9, -58, 1, 8);
+              } else if (e.phase === 'active') {
+                ctx.fillRect(6, -18, 28, 3);
+                ctx.fillStyle = pal.accent; ctx.fillRect(10, -21, 20, 1);
+              } else ctx.fillRect(8, -21, 24, 3);
             }
             ctx.restore(); ctx.globalAlpha = 1;
             if (e.kind !== 'boss' && e.phase !== 'ko' && e.hp < e.maxHp) {
@@ -1532,7 +1758,7 @@
             }
           }
 
-          // Player Kage
+          // Player Kage with articulated jump/dash/3-hit combo katana animation
           const p = sim.player;
           ctx.fillStyle = 'rgba(0,0,0,0.45)';
           const shW = Math.max(4, Math.round(9 - Math.max(0, GROUND_Y - p.y) * 0.08));
@@ -1548,8 +1774,10 @@
           const moving = p.grounded && Math.abs(p.vx) > 12;
           const lift = (moving ? Math.round(Math.abs(Math.sin(p.walkDist * 0.24)) * 2) : 0) + (!moving && p.grounded ? Math.round(Math.sin(t * 3.5) * 0.8) : 0);
           ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.scale(p.sx * p.facing, p.sy);
+          if (p.dashT > 0) ctx.rotate(0.22);
+          else if (!p.grounded) ctx.rotate(p.vy < 0 ? -0.1 : 0.08);
           const bd = p.flash > 0 ? '#fff' : '#09080f', am = p.flash > 0 ? '#fff' : '#252036', ar = p.flash > 0 ? '#fff' : '#4a4168';
-          const st = moving ? Math.round(Math.sin(p.walkDist * 0.25) * 4) : 1;
+          const st = !p.grounded ? (p.vy < 0 ? 3 : -2) : moving ? Math.round(Math.sin(p.walkDist * 0.25) * 4) : 1;
           ctx.fillStyle = bd; ctx.fillRect(-5 + st, -7, 4, 7); ctx.fillRect(1 - st, -7, 4, 7);
           ctx.fillStyle = '#d6d3d1'; ctx.fillRect(-4 + st, -2, 3, 2); ctx.fillRect(2 - st, -2, 3, 2);
           ctx.fillStyle = bd; ctx.fillRect(-5, -17 - lift, 11, 11);
@@ -1560,8 +1788,17 @@
           ctx.fillStyle = am; ctx.fillRect(-8, -23 - lift, 16, 2); ctx.fillRect(-5, -25 - lift, 10, 2);
           ctx.fillStyle = pal.accent; ctx.fillRect(-4, -21 - lift, 8, 1);
           ctx.fillStyle = '#fffbeb'; ctx.fillRect(1, -20 - lift, 3, 1);
-          if (p.atkT > 0) { ctx.fillStyle = '#f5c451'; ctx.fillRect(4, -13 - lift, 2, 4); ctx.fillStyle = '#f8fafc'; ctx.fillRect(6, -12 - lift, 12, 2); }
-          else if (p.parrying) {
+          if (p.atkT > 0) {
+            const prog = 1 - p.atkT / Math.max(0.01, p.atkDur);
+            const ang = p.combo === 2 ? (0.85 - prog * 2.3) : p.combo === 3 ? (-1.55 + prog * 1.95) : (-1.3 + prog * 2.1);
+            ctx.save();
+            ctx.translate(4, -13 - lift);
+            ctx.rotate(ang);
+            ctx.fillStyle = '#f5c451'; ctx.fillRect(0, -2, 2, 4);
+            ctx.fillStyle = p.combo === 3 ? '#fef08a' : '#f8fafc';
+            ctx.fillRect(2, -1, p.combo === 3 ? 16 : 13, 2);
+            ctx.restore();
+          } else if (p.parrying) {
             ctx.fillStyle = '#f8fafc'; ctx.fillRect(5, -23, 2, 16);
             if (p.parryT > 0) { ctx.strokeStyle = '#6ee7b7'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(4, -13, 14, -1.1, 1.1); ctx.stroke(); }
           } else { ctx.fillStyle = '#1e1b2e'; ctx.fillRect(-8, -10 - lift, 12, 2); ctx.fillStyle = '#f5c451'; ctx.fillRect(3, -11 - lift, 2, 4); ctx.fillStyle = '#e2e8f0'; ctx.fillRect(5, -10 - lift, 4, 1); }
@@ -1606,6 +1843,25 @@
             ctx.font = `bold ${Math.round(8 * ft.scale)}px monospace`;
             ctx.fillStyle = '#09080d'; ctx.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
             ctx.fillStyle = ft.color; ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+          }
+          if (isPortrait && sim.mode === 'playing') {
+            ctx.globalAlpha = 0.9;
+            let hasLeft = false, hasRight = false, bossLeft = false, bossRight = false;
+            for (const e of sim.enemies) {
+              if (e.phase === 'ko') continue;
+              if (e.x < camXR + 6) { hasLeft = true; if (e.kind === 'boss') bossLeft = true; }
+              else if (e.x > camXR + canvas.width - 6) { hasRight = true; if (e.kind === 'boss') bossRight = true; }
+            }
+            const iy = GROUND_Y - 14 + Math.round(Math.sin(t * 7) * 1.5);
+            if (hasLeft) {
+              ctx.fillStyle = bossLeft ? '#f5c451' : '#e85d4a';
+              ctx.fillRect(camXR + 5, iy, 2, 2); ctx.fillRect(camXR + 7, iy - 2, 2, 6); ctx.fillRect(camXR + 9, iy - 4, 2, 10);
+            }
+            if (hasRight) {
+              const rx = camXR + canvas.width - 7;
+              ctx.fillStyle = bossRight ? '#f5c451' : '#e85d4a';
+              ctx.fillRect(rx, iy, 2, 2); ctx.fillRect(rx - 2, iy - 2, 2, 6); ctx.fillRect(rx - 4, iy - 4, 2, 10);
+            }
           }
           ctx.restore();
         }
@@ -1673,15 +1929,33 @@
           const boss = sim.enemies.find((e) => e.kind === 'boss' && e.phase !== 'ko');
           const dashTotal = BASE_DASH_CD * p.dashCdMult;
           const dashPct = Math.round(Math.max(0, Math.min(1, 1 - p.dashCd / dashTotal)) * 100);
-          const sig = `${Math.round(p.hp)}|${p.maxHp}|${Math.round(p.ghostHp)}|${Math.round(p.focus)}|${dashPct}|${sim.realm.realmNumber}|${sim.wave}|${Math.round(sim.score)}|${sim.kills}|${sim.combo}|${sim.bannerT > 0}|${boss ? `${Math.round(boss.hp)}/${Math.round(boss.ghostHp)}` : 0}`;
+          const sig = `${Math.round(p.hp)}|${p.maxHp}|${Math.round(p.focus)}|${dashPct}|${sim.realm.realmNumber}|${sim.wave}|${Math.round(sim.score)}|${sim.kills}|${sim.combo}|${sim.bannerT > 0}|${boss ? `${Math.round(boss.hp)}/${Math.round(boss.ghostHp)}/${sim.bossChances}` : 0}`;
           if (!force && sig === lastSig) return;
           lastSig = sig;
 
-          document.getElementById('hud-hp').textContent = `${Math.round(p.hp)}/${p.maxHp}`;
-          document.getElementById('hud-hp-fill').style.width = `${(p.hp / p.maxHp) * 100}%`;
-          document.getElementById('hud-hp-ghost').style.width = `${(p.ghostHp / p.maxHp) * 100}%`;
+          const totalHearts = Math.ceil(p.maxHp / 2);
+          const heartsContainer = document.getElementById('hud-hearts');
+          let heartsHtml = '';
+          for (let h = 0; h < totalHearts; h++) {
+            const pts = Math.max(0, Math.min(2, p.hp - h * 2));
+            const leftFill = pts >= 1 ? '#e85d4a' : '#1a1523';
+            const rightFill = pts >= 2 ? '#e85d4a' : '#1a1523';
+            heartsHtml += `<svg viewBox="0 0 16 15" class="heart-svg" aria-hidden="true">
+              <path d="M2 2h4v1h2V2h4v1h2v5h-1v2h-2v2H9v2H7v-2H5v-2H3V8H2V3z" fill="#09080d" stroke="#47384d" stroke-width="1"/>
+              <path d="M2 3h4v1h2v9H7v-2H5V9H3V7H2V3z" fill="${leftFill}"/>
+              <path d="M8 4h2V3h4v4h-1v2h-2v2H9v2H8V4z" fill="${rightFill}"/>
+              ${pts >= 1 ? '<rect x="3" y="4" width="2" height="1" fill="#ffd4cc"/>' : ''}
+            </svg>`;
+          }
+          heartsContainer.innerHTML = heartsHtml;
+          const heartDisplay = (p.hp / 2).toFixed(p.hp % 2 === 1 ? 1 : 0);
+          heartsContainer.setAttribute('aria-label', `${heartDisplay} of ${totalHearts} hearts`);
+          document.getElementById('hud-hearts-text').textContent = `${heartDisplay}/${totalHearts} ♥`;
+
           document.getElementById('hud-focus').textContent = String(Math.round(p.focus));
           document.getElementById('hud-focus-fill').style.width = `${(p.focus / p.maxFocus) * 100}%`;
+          const touchArtBtn = document.getElementById('touch-art');
+          if (touchArtBtn) touchArtBtn.classList.toggle('is-ready', p.focus >= 35);
           document.getElementById('hud-dash').textContent = dashPct === 100 ? 'OK' : `${dashPct}%`;
           document.getElementById('hud-dash-fill').style.width = `${dashPct}%`;
           document.getElementById('hud-score').textContent = Math.round(sim.score).toLocaleString();
@@ -1698,6 +1972,10 @@
             document.getElementById('hud-boss-title').textContent = sim.realm.bossTitle;
             document.getElementById('hud-boss-fill').style.width = `${(boss.hp / boss.maxHp) * 100}%`;
             document.getElementById('hud-boss-ghost').style.width = `${(boss.ghostHp / boss.maxHp) * 100}%`;
+            let pips = '';
+            for (let c = 0; c < 3; c++) pips += `<span class="chance-pip${c < sim.bossChances ? ' is-lit' : ''}"></span>`;
+            pips += `<span style="margin-left:4px;color:${sim.bossChances === 1 ? '#e85d4a' : '#f5c451'}">${sim.bossChances}/3</span>`;
+            document.getElementById('hud-boss-chances').innerHTML = pips;
           } else bBox.classList.add('hidden');
 
           const ban = document.getElementById('hud-banner');
